@@ -26,7 +26,9 @@ It tells you which case you have:
 - **Apple's driver is running it.** Nothing else to do; macOS 26.2 already supports genuine `045e:028e` pads.
 - **Another app holds it** (Chrome, Steam). Quit that app and replug.
 - **FIRMWARE BUG.** The pad answers the 9-byte descriptor request with 8 bytes, so macOS never configures it,
-  and no software on the Mac can drive it. Read [docs/HARDWARE-BUG.md](docs/HARDWARE-BUG.md).
+  and no user-space program can drive it. Read [docs/HARDWARE-BUG.md](docs/HARDWARE-BUG.md). The
+  software fix is a codeless kext that hands macOS the correct descriptor (`./bin/x360pad -make-kext ./build`,
+  [docs/KEXT-FIX.md](docs/KEXT-FIX.md)). It needs lowered boot security.
 - **Descriptors look sane** (third-party 360 pads Apple's driver doesn't claim). Use x360pad below.
 
 ## Symptoms this fixes

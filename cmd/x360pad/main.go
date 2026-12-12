@@ -23,16 +23,23 @@ func main() {
 		extraID    = flag.String("id", "", "extra VID:PID to try for third-party 360 pads, e.g. 0e6f:0213")
 		gamepad    = flag.Bool("gamepad", false, "present the pad as a virtual DualSense (real gamepad, rumble). Needs the binary from 'make gamepad' and AMFI relaxed: docs/GAMEPAD.md")
 		diag       = flag.Bool("diagnose", false, "explain why the controller is not working (ownership, firmware descriptor bug) and exit")
+		kextDir    = flag.String("make-kext", "", "write X360DescriptorFix.kext for the connected pad into this directory and exit (installs nothing): docs/KEXT-FIX.md")
 	)
 	flag.Parse()
 
-	if *diag {
+	if *diag || *kextDir != "" {
 		id := knownDevices[0]
 		if *extraID != "" {
 			var err error
 			if id, err = parseID(*extraID); err != nil {
 				fatal(err)
 			}
+		}
+		if *kextDir != "" {
+			if err := makeKext(id[0], id[1], *kextDir); err != nil {
+				fatal(err)
+			}
+			return
 		}
 		diagnose(id[0], id[1])
 		return

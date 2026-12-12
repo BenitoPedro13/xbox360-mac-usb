@@ -62,7 +62,11 @@ macOS 26.2 drives a well-behaved `045e:028e` natively. On this pad, that same dr
      `wTotalLength` from bytes 2–3, which the 8 bytes contain, so it most likely does. If it doesn't,
      the fix is to request the full descriptor directly in TinyUSB's enumeration step and rebuild.
    - Rumble and the player LED pass through OGX-Mini to the pad.
-4. Keep the pad for a Windows PC or a console.
+4. **Codeless kext that hands macOS the descriptor** ([KEXT-FIX.md](KEXT-FIX.md)). Free, and it keeps
+   this pad: `x360pad -make-kext` writes an `Info.plist`-only kext that uses Apple's own
+   `kUSBDescriptorOverride` mechanism, so Apple's driver works natively. The cost: it needs Reduced
+   Security plus SIP's kext protection off. Not yet tested on a real pad.
+5. Keep the pad for a Windows PC or a console.
 
 ## Software workarounds tried (all fail on stock macOS 26.2)
 
@@ -77,6 +81,7 @@ macOS 26.2 drives a well-behaved `045e:028e` natively. On this pad, that same dr
 
 Kernel log of one replug: the 9-byte read returns 8 bytes, then `enumerated 0x045e/028e/0110`, then every
 cached lookup fails with `kIOReturnNotOpen` / `descriptor not found`. The device can't be read before
-the kernel configures it, so a user-space program has nothing to work with. The only remaining
-software lever is kernel code (a custom kext), which on Apple Silicon needs Permissive Security
-(SIP off) and Apple's closed-source USB stack internals.
+the kernel configures it, so a user-space program has nothing to work with. The remaining lever is on
+the kernel side. Static analysis of the 26.2 kernelcache found that it needs no kernel code: IOUSBHostFamily
+caches descriptors supplied through `kUSBDescriptorOverride` and checks that cache before asking the
+device. See [KEXT-FIX.md](KEXT-FIX.md).

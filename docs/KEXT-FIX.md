@@ -1,0 +1,108 @@
+# Kernel-side fix: hand macOS the configuration descriptor (codeless kext)
+
+For pads with the firmware bug in [HARDWARE-BUG.md](HARDWARE-BUG.md): they answer the 9-byte
+configuration-descriptor request with 8 bytes. This fix keeps the pad and needs no extra hardware.
+It **lowers your Mac's boot security**, and it is **not yet tested on a real pad**. Read the whole
+page before you start.
+
+## The idea
+
+macOS's USB stack has a built-in override, `kUSBDescriptorOverride`. A driver personality can give
+the kernel a descriptor's bytes, and the kernel caches them instead of reading them from the device.
+Apple uses it itself: IOBluetoothFamily ships a personality named `MacPro6_1 BRCM20702B0 Hub` that
+overrides that hub's 25-byte configuration descriptor in exactly this way.
+
+`x360pad -make-kext` reads the pad's correct 153-byte descriptor (the pad answers a 255-byte request
+correctly) and writes `X360DescriptorFix.kext`. It is a **codeless** kext: an `Info.plist` with no
+executable, so no third-party code runs in the kernel. Its only personality reuses Apple's own class
+`AppleUSBHostMergeProperties` and matches the pad by `idVendor`, `idProduct` and `bcdDevice`. That
+last key keeps it off genuine pads that report a different revision.
+
+Expected sequence after a replug:
+
+1. The pad enumerates as before: the 9-byte read comes back short, and the device is still registered.
+2. `AppleUSBHostMergeProperties::probe()` merges `kUSBDescriptorOverride` into the device and returns
+   NULL, so it never competes with Apple's Xbox driver.
+3. `IOUSBHostDevice::setProperty` sees the key and caches the descriptor (type 2, index 0, language 0).
+4. Apple's `XboxGamepad.dext` asks for the configuration descriptor. `getDescriptorGated` checks the
+   cache *before* talking to the device, so it gets the 153 bytes and never sends the 9-byte request.
+5. The dext sets configuration 1, the four interfaces appear, and `Xbox360Gamepad` attaches. That
+   should give you the LED, rumble, and System Settings › Game Controllers, so BlueStacks Air sees a
+   normal controller and you don't need x360pad.
+
+## Evidence (macOS 26.2, 25C56, kernel `xnu-12377.61.12~1/RELEASE_ARM64_T8112`)
+
+This is static analysis of the booted kernelcache, extracted read-only from the Preboot volume
+(IM4P → LZFSE → Mach-O fileset). Offsets are into that build's `com.apple.iokit.IOUSBHostFamily`
+`__TEXT_EXEC`, which starts at `0xfffffe000b867850`.
+
+| Fact | Where |
+|---|---|
+| `IOUSBHostDevice::setProperty` compares the key with `"kUSBDescriptorOverride"`, reads `descriptor` (OSData), `index` and `languageID`, then calls a cache routine (vtable +0xa58). On failure it logs `failed to cacheDescriptor %u %u %u %u`. | function at `0xfffffe000b8c1b98` |
+| `IOUSBHostDevice::getDescriptorGated` first calls the descriptor-cache lookup (`AppleUSBCommon`, `0xfffffe000a7ba30c`). A hit returns immediately with the cached length. Only on a miss does it build the request, with a minimum of 9 bytes for type 2. No quirk or property changes that length. | function at `0xfffffe000b8d0698` |
+| The cache lookup matches type, then index and language ID, and returns the stored bytes and length. It does not compare against the requested length. | `AppleUSBCommon` `0xfffffe000a7ba30c` |
+| `AppleUSBHostMergeProperties::probe` applies `IOProviderParentMergeProperties` to the parent and `IOProviderMergeProperties` to the provider, then returns NULL. | `0xfffffe000ba14328` |
+| User space can't set the key. `IOUSBHostDevice::setProperties` accepts only `kUSBDebugOptions`, `UsbForcePower`, `UsbLinkSpeed`, `kUSBHostDeviceForceSuspend`, `kUSBPreferredConfiguration`, `UsbPowerSinkCapability`, and `InterfaceProperties`/`Authenticated`, the last two behind an entitlement. | around `0xfffffe000b8c7540` |
+| `kmutil print-diagnostics` on the generated kext: `Dependencies: OK`. It refused the kext only for ownership (fixed by installing as root) and the missing code signature, which is why the SIP change below is needed. | run on this Mac |
+
+Not verified, so it could still fail:
+
+- The checks inside the cache routine (vtable +0xa58) weren't fully read. If it rejects the
+  descriptor, the kernel log says `failed to cacheDescriptor`.
+- That `setConfiguration` uses the same cached lookup. This is inferred from the earlier
+  `kIOReturnNotFound` on a raw SET_CONFIGURATION, which suggests the kernel consults the descriptor.
+- That this pad accepts SET_CONFIGURATION and Apple's 360 initialisation. Linux `xpad` works with
+  pads like it, so it most likely does.
+- That macOS 26 accepts an unsigned codeless kext into the auxiliary kernel collection once SIP's
+  kext protection is off. This is standard practice for codeless kexts, but it wasn't run here.
+
+## Costs and risks
+
+- **Security.** You need *Reduced Security* with user-managed kexts, plus SIP's kext protection off,
+  because the kext can't carry Apple's kext signature without a paid Developer ID with kext rights.
+  While those settings stay lowered, an admin account can load *any* kext. The rest of SIP stays on
+  if `--without kext` is accepted.
+- **Stability.** There is no third-party code in the kernel, and the code path is one Apple itself
+  uses. The realistic failure is "the pad still doesn't work", not a crash. If boot ever misbehaves,
+  see *Undo* below.
+- **Updates.** A macOS update can change this code. Re-check the evidence after major updates.
+
+## Install (Apple Silicon)
+
+1. **Recovery.** Shut down, hold the power button until *Options* appears, then choose Options → Continue.
+2. In Utilities › **Startup Security Utility**, select the system disk and click *Security Policy*.
+   Choose **Reduced Security** and tick *Allow user management of kernel extensions from identified
+   developers*.
+3. In Utilities › **Terminal**, run:
+   ```bash
+   csrutil enable --without kext
+   ```
+   If it refuses, `csrutil disable` also works, but it turns all of SIP off. Then restart.
+4. Back in macOS, with the pad plugged in:
+   ```bash
+   make build && ./bin/x360pad -make-kext ./build
+   sudo cp -R build/X360DescriptorFix.kext /Library/Extensions/
+   sudo chown -R root:wheel /Library/Extensions/X360DescriptorFix.kext
+   sudo kmutil load -p /Library/Extensions/X360DescriptorFix.kext
+   ```
+5. In System Settings › Privacy & Security, click **Allow** for the extension. Restart when asked:
+   the auxiliary kernel collection is rebuilt at boot.
+6. Replug the pad and check:
+   ```bash
+   ./bin/x360pad -diagnose        # should report Apple's native driver running the pad
+   ioreg -r -c IOUSBHostDevice -n Controller -l | grep -c IOUSBHostInterface   # > 0
+   /usr/bin/log show --last 5m --predicate 'sender == "IOUSBHostFamily"' | grep -i -E "cacheDescriptor|0x045e"
+   ```
+   The ring should light player 1, and the pad should appear in System Settings › Game Controllers.
+
+## Undo
+
+```bash
+sudo rm -rf /Library/Extensions/X360DescriptorFix.kext
+```
+
+Restart, then run `kmutil showloaded | grep descriptorfix`, which should print nothing. If the kext
+is still listed, run `kmutil trigger-panic-medic --volume-root "/Volumes/Macintosh HD"` from Recovery
+Terminal. That removes **all** third-party kexts from the auxiliary collection. Finally, restore the
+security settings in Recovery: run `csrutil enable`, then set Startup Security Utility back to
+**Full Security**.

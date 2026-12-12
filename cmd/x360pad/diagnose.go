@@ -75,7 +75,9 @@ func diagnose(vid, pid uint16) {
 		fmt.Println("  configures the device. Nothing in user space can use it (not Apple's driver,")
 		fmt.Println("  not x360pad, not Chrome): the LED flashes once on power and goes dark.")
 		fmt.Println("  Windows asks for 255 bytes first, so the bug doesn't show there.")
-		fmt.Println("  Fixes: docs/HARDWARE-BUG.md (genuine pad, or an RP2040 USB-host adapter).")
+		fmt.Println("  Fixes: docs/HARDWARE-BUG.md. Software-only: `x360pad -make-kext DIR` builds a")
+		fmt.Println("  codeless kext that hands macOS the correct descriptor (docs/KEXT-FIX.md;")
+		fmt.Println("  needs Reduced Security and SIP kext protection off).")
 	case openRC == kIOReturnExclusiveAccess || strings.Contains(owner, "Chrome") || strings.Contains(owner, "steam"):
 		fmt.Println("✗ Another app holds the pad exclusively. Quit it (⌘Q) and replug.")
 	case strings.Contains(owner, "Xbox360Gamepad"):

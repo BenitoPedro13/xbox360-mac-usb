@@ -1,0 +1,39 @@
+name: Pad report
+description: Tell us how your controller behaves on macOS (works, firmware bug, kext fix result)
+labels: ["pad report"]
+body:
+  - type: input
+    id: pad
+    attributes:
+      label: Controller brand and model
+      placeholder: "e.g. Kapbom KAP-360, PowerA wired, genuine Microsoft"
+    validations:
+      required: true
+  - type: input
+    id: mac
+    attributes:
+      label: Mac and macOS version
+      placeholder: "e.g. MacBook Air M2, macOS 26.2 (25C56)"
+    validations:
+      required: true
+  - type: textarea
+    id: diagnose
+    attributes:
+      label: Output of ./bin/x360pad -diagnose
+      render: text
+    validations:
+      required: true
+  - type: dropdown
+    id: kext
+    attributes:
+      label: Did you try the kext fix (docs/KEXT-FIX.md)?
+      options:
+        - "No"
+        - "Yes, it worked (LED, Game Controllers)"
+        - "Yes, it did not work"
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything else (kernel log lines, what you saw)

@@ -31,7 +31,9 @@ Expected sequence after a replug:
    should give you the LED, rumble, and System Settings › Game Controllers, so BlueStacks Air sees a
    normal controller and you don't need x360pad.
 
-## Evidence (macOS 26.2, 25C56, kernel `xnu-12377.61.12~1/RELEASE_ARM64_T8112`)
+## Evidence
+
+macOS 26.2 (25C56), kernel `xnu-12377.61.12~1/RELEASE_ARM64_T8112` (MacBook Air M2, T8112).
 
 This is static analysis of the booted kernelcache, extracted read-only from the Preboot volume
 (IM4P → LZFSE → Mach-O fileset). Offsets are into that build's `com.apple.iokit.IOUSBHostFamily`
@@ -67,6 +69,42 @@ Not verified, so it could still fail:
   uses. The realistic failure is "the pad still doesn't work", not a crash. If boot ever misbehaves,
   see *Undo* below.
 - **Updates.** A macOS update can change this code. Re-check the evidence after major updates.
+
+## Adapting it to your controller
+
+The generator isn't tied to the Kapbom pad. It reads whatever device you point it at and writes a
+personality for that exact VID, PID and revision, so you don't edit any XML by hand.
+
+1. **Check you have the same bug.** Run `./bin/x360pad -diagnose -id VID:PID`, using the IDs from
+   System Information › USB. The fix only applies when the output says **FIRMWARE BUG**: the full
+   descriptor (`wLength=255`) is complete, but the 9-byte request comes back short. If the full read
+   is also broken, overriding it with those bytes won't help.
+2. **Generate the kext:**
+   ```bash
+   ./bin/x360pad -make-kext ./build -id VID:PID
+   ```
+   It refuses to write anything if the descriptor isn't one complete, well-formed configuration
+   descriptor.
+3. **Check who will drive the pad after the fix.**
+   - VID/PID `045e:028e`: Apple's `XboxGamepad.dext` matches it natively.
+   - Any other 360-protocol pad: Apple's driver won't claim it. With the descriptor fixed, macOS can
+     configure it, and x360pad's user-space modes can open it (x360pad sets configuration 1 itself).
+     This combination is untested.
+4. **Several pads?** Generate each one into its own folder, then copy the personality dictionaries
+   into one `Info.plist` under `IOKitPersonalities` (each needs a unique key). One kext can carry
+   them all.
+5. **Report back** with an issue, so your pad goes into the table below.
+
+The same mechanism can override other descriptor types. The `index` and `languageID` keys follow
+the descriptor's own index, and Apple uses symbolic string indexes such as
+`UsbDescriptorOverrideProductStringIndex` for string descriptors. The generator only handles the
+configuration descriptor, because that's the only case seen so far.
+
+## Tested pads
+
+| Pad | IDs (VID:PID rev) | Symptom | Kext fix result |
+|---|---|---|---|
+| Kapbom KAP-360 (wired, sold in Brazil) | `045e:028e` `0110` | 9-byte config read returns 8 bytes | ⏳ pending first install |
 
 ## Install (Apple Silicon)
 

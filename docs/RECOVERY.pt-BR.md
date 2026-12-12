@@ -52,7 +52,9 @@ sudo rm -rf /Library/Extensions/X360DescriptorFix.kext
 
 Depois:
 
-1. Reinicie. Ao voltar, `kmutil showloaded | grep descriptorfix` não deve mostrar nada.
+1. Reinicie e plugue o controle de novo. `./bin/x360pad -diagnose` deve voltar a mostrar o
+   FIRMWARE BUG (a leitura de 9 bytes volta a dar 8). O `kmutil showloaded` não serve para conferir:
+   ele nunca lista um kext sem código.
 2. Entre no modo de recuperação → Terminal:
    ```bash
    csrutil enable

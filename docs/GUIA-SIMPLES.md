@@ -81,10 +81,11 @@ Tempo total: uns 15 minutos, com 3 reinícios.
    ```
    cd ~/Documents/personal/xbox360-mac-usb && ./bin/x360pad -diagnose
    ```
-   Deve dizer que o driver da Apple está rodando o controle.
+   Deve dizer que o driver da Apple está rodando o controle, e a linha `wLength=9` deve dar
+   **9 bytes** (antes dava 8).
 
-**Se funcionou:** abra o BlueStacks e use o controle normalmente. Depois me conte para atualizarmos
-a tabela no GitHub.
+**Se funcionou:** abra o BlueStacks e use o controle normalmente. Já funcionou assim no primeiro
+teste (Kapbom KAP-360, MacBook Air M2, macOS 26.2).
 
 **Se não funcionou:** volte tudo ao normal hoje mesmo (abaixo).
 

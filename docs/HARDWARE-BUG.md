@@ -65,7 +65,7 @@ macOS 26.2 drives a well-behaved `045e:028e` natively. On this pad, that same dr
 4. **Codeless kext that hands macOS the descriptor** ([KEXT-FIX.md](KEXT-FIX.md)). Free, and it keeps
    this pad: `x360pad -make-kext` writes an `Info.plist`-only kext that uses Apple's own
    `kUSBDescriptorOverride` mechanism, so Apple's driver works natively. The cost: it needs Reduced
-   Security plus SIP's kext protection off. Not yet tested on a real pad.
+   Security plus SIP's kext protection off. Confirmed working on this pad (macOS 26.2, M2).
 5. Keep the pad for a Windows PC or a console.
 
 ## Software workarounds tried (all fail on stock macOS 26.2)

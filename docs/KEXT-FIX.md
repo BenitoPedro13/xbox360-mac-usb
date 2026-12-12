@@ -2,7 +2,8 @@
 
 For pads with the firmware bug in [HARDWARE-BUG.md](HARDWARE-BUG.md): they answer the 9-byte
 configuration-descriptor request with 8 bytes. This fix keeps the pad and needs no extra hardware.
-It **lowers your Mac's boot security**, and it is **not yet tested on a real pad**. Read the whole
+It **lowers your Mac's boot security**, and so far it has been **confirmed on one pad** (see
+[Tested pads](#tested-pads)). Read the whole
 page before you start, and keep the emergency guide [RECOVERY.md](RECOVERY.md) (in Portuguese:
 how to undo everything, including when the Mac won't boot) open on another device.
 
@@ -49,17 +50,19 @@ This is static analysis of the booted kernelcache, extracted read-only from the 
 | `kmutil print-diagnostics` on the generated kext: `Dependencies: OK`. It refused the kext only for ownership (fixed by installing as root) and the code signature. It still reports `Bad code signature` after an ad-hoc signature: the diagnostic doesn't take the SIP state into account, so ignore that line. | run on this Mac |
 | With SIP's kext protection off, an **unsigned** kext is dropped silently: `kmutil load` prints nothing and exits 0, but logs `MacOS error: -67062` (unsigned) and never asks `kernelmanagerd`. After `codesign --force -s -` (ad-hoc), the same command reaches `syspolicyd`, which logs `Kernel Extension ALLOWED`, and the kernel logs `AuxKC bundle io.github.x360pad.descriptorfix marked as loadable`. | first install, 2026-12-12 |
 
-Not verified, so it could still fail:
+### Confirmed on hardware (2026-12-12)
 
-- The checks inside the cache routine (vtable +0xa58) weren't fully read. If it rejects the
-  descriptor, the kernel log says `failed to cacheDescriptor`.
-- That `setConfiguration` uses the same cached lookup. This is inferred from the earlier
-  `kIOReturnNotFound` on a raw SET_CONFIGURATION, which suggests the kernel consults the descriptor.
-- That this pad accepts SET_CONFIGURATION and Apple's 360 initialisation. Linux `xpad` works with
-  pads like it, so it most likely does.
-- That the auxiliary kernel collection is actually built at the next boot with the kext in it.
-  macOS 26 accepted the ad-hoc-signed codeless kext (see the table above), but the first install is
-  still waiting for that reboot.
+After the reboot and a replug, on the Kapbom pad:
+
+- The ioreg tree shows `Xbox360Gamepad` (Apple's `XboxGamepad.dext`) attached to interface 0 and all
+  four `IOUSBHostInterface`s published, including *Xbox Security Method 3*. Before the fix it said
+  "no USB interfaces published".
+- The 9-byte configuration-descriptor request now returns 9 bytes. The answer comes from the kernel's
+  descriptor cache, so the cache routine accepted the bytes and SET_CONFIGURATION went through.
+- The ring lights player 1, the pad appears in System Settings › Game Controllers, and BlueStacks Air
+  uses it.
+- `kmutil showloaded` does **not** list the kext (it has no executable, so nothing is "loaded"; only
+  its personality is), and `/Library/KernelCollections` stayed empty. Neither means it failed.
 
 ## Costs and risks
 
@@ -106,7 +109,7 @@ configuration descriptor, because that's the only case seen so far.
 
 | Pad | IDs (VID:PID rev) | Symptom | Kext fix result |
 |---|---|---|---|
-| Kapbom KAP-360 (wired, sold in Brazil) | `045e:028e` `0110` | 9-byte config read returns 8 bytes | ⏳ installed and allowed, waiting for the reboot that builds the AuxKC |
+| Kapbom KAP-360 (wired, sold in Brazil) | `045e:028e` `0110` | 9-byte config read returns 8 bytes | ✅ Works (macOS 26.2, MacBook Air M2): LED, Game Controllers, BlueStacks Air |
 
 ## Install (Apple Silicon)
 
@@ -140,14 +143,14 @@ configuration descriptor, because that's the only case seen so far.
    /usr/bin/log show --last 5m --style compact --predicate 'process == "kernel" OR process == "syspolicyd"' | grep -i descriptorfix
    ```
    You want `Kernel Extension ALLOWED` and `AuxKC bundle io.github.x360pad.descriptorfix marked as
-   loadable`. `kmutil showloaded` won't list it yet, and `/Library/KernelCollections` stays empty
-   until the reboot.
+   loadable`. `kmutil showloaded` never lists a codeless kext, and `/Library/KernelCollections` may
+   stay empty even when it works.
 5. **Restart.** Under Permissive Security, System Settings › Privacy & Security shows **no Allow
    button**: the kext is approved automatically. The auxiliary kernel collection is built at boot,
    and the Mac may ask for a second restart.
 6. Replug the pad and check:
    ```bash
-   ./bin/x360pad -diagnose        # should report Apple's native driver running the pad
+   ./bin/x360pad -diagnose        # ✓ Apple's native driver; the 9-byte read now returns 9 bytes
    ioreg -r -c IOUSBHostDevice -n Controller -l | grep -c IOUSBHostInterface   # > 0
    /usr/bin/log show --last 5m --predicate 'sender == "IOUSBHostFamily"' | grep -i -E "cacheDescriptor|0x045e"
    ```
@@ -161,8 +164,9 @@ Step by step, including a Mac that won't boot: [RECOVERY.md](RECOVERY.md).
 sudo rm -rf /Library/Extensions/X360DescriptorFix.kext
 ```
 
-Restart, then run `kmutil showloaded | grep descriptorfix`, which should print nothing. If the kext
-is still listed, run `kmutil trigger-panic-medic --volume-root "/Volumes/Macintosh HD"` from Recovery
-Terminal. That removes **all** third-party kexts from the auxiliary collection. Finally, restore the
+Restart and replug the pad. `./bin/x360pad -diagnose` should report the FIRMWARE BUG again (the
+9-byte read returns 8 bytes). `kmutil showloaded` can't tell you, because it never lists a codeless
+kext. If the pad still works, run `kmutil trigger-panic-medic --volume-root "/Volumes/Macintosh HD"`
+from Recovery Terminal. That removes **all** third-party kexts from the auxiliary collection. Finally, restore the
 security settings in Recovery: run `csrutil enable`, then set Startup Security Utility back to
 **Full Security**.

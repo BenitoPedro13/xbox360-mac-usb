@@ -47,7 +47,7 @@ Honest status, because this was built around one clone pad (Kapbom KAP-360):
 |---|---|
 | `-diagnose` | ✅ Verified on hardware. It identified the clone's firmware bug. |
 | Root-cause analysis | ✅ Verified with kernel logs plus static analysis of the macOS 26.2 kernelcache ([KEXT-FIX.md](docs/KEXT-FIX.md#evidence)). |
-| `-make-kext` (codeless kext fix) | 🧪 The generated kext passes Apple's `kmutil` dependency check. **Not yet installed on a real pad.** |
+| `-make-kext` (codeless kext fix) | ✅ Verified on hardware (Kapbom KAP-360, macOS 26.2, M2): Apple's driver takes over, LED, Game Controllers and BlueStacks Air work. |
 | Keystroke and gamepad modes | 🧪 Report decoding is unit-tested. Not yet run end to end on a pad, because the test pad was the broken clone. |
 
 Tested it on your pad? Please [open an issue](../../issues/new/choose) with your `-diagnose` output,

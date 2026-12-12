@@ -64,7 +64,8 @@ sudo rm -rf /Library/Extensions/X360DescriptorFix.kext
 
 Then:
 
-1. Restart. Afterwards, `kmutil showloaded | grep descriptorfix` should print nothing.
+1. Restart and replug the pad. `./bin/x360pad -diagnose` should report the FIRMWARE BUG again (the
+   9-byte read returns 8 bytes). `kmutil showloaded` doesn't help here: it never lists a codeless kext.
 2. Enter Recovery → Terminal:
    ```bash
    csrutil enable

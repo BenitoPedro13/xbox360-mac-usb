@@ -8,6 +8,7 @@ import "C"
 
 import (
 	"fmt"
+	"os"
 	"os/exec"
 	"strings"
 	"unsafe"
@@ -16,6 +17,8 @@ import (
 const (
 	kIOReturnExclusiveAccess = 0xe00002c5
 	kIOReturnNotReady        = 0xe00002d8
+
+	kextInstallPath = "/Library/Extensions/" + kextName
 )
 
 // diagnose explains why a controller isn't usable. It checks, in order:
@@ -78,11 +81,16 @@ func diagnose(vid, pid uint16) {
 		fmt.Println("  Fixes: docs/HARDWARE-BUG.md. Software-only: `x360pad -make-kext DIR` builds a")
 		fmt.Println("  codeless kext that hands macOS the correct descriptor (docs/KEXT-FIX.md;")
 		fmt.Println("  needs Reduced Security and SIP kext protection off).")
-	case openRC == kIOReturnExclusiveAccess || strings.Contains(owner, "Chrome") || strings.Contains(owner, "steam"):
-		fmt.Println("✗ Another app holds the pad exclusively. Quit it (⌘Q) and replug.")
 	case strings.Contains(owner, "Xbox360Gamepad"):
+		// Checked before the exclusive-access case: once Apple's driver runs
+		// the pad, WindowServer holds it and the open fails, which is fine.
 		fmt.Println("✓ Apple's native driver (XboxGamepad.dext → Xbox360Gamepad) is running the pad.")
 		fmt.Println("  It should appear in System Settings > Game Controllers. No x360pad needed.")
+		if _, err := os.Stat(kextInstallPath); err == nil {
+			fmt.Println("  The descriptor-fix kext is installed and doing its job.")
+		}
+	case openRC == kIOReturnExclusiveAccess || strings.Contains(owner, "Chrome") || strings.Contains(owner, "steam"):
+		fmt.Println("✗ Another app holds the pad exclusively. Quit it (⌘Q) and replug.")
 	case openRC == kIOReturnNotReady:
 		fmt.Println("✗ macOS did not finish configuring the device (kIOReturnNotReady). Replug; try another port/adapter.")
 	default:

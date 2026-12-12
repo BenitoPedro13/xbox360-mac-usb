@@ -3,7 +3,8 @@
 For pads with the firmware bug in [HARDWARE-BUG.md](HARDWARE-BUG.md): they answer the 9-byte
 configuration-descriptor request with 8 bytes. This fix keeps the pad and needs no extra hardware.
 It **lowers your Mac's boot security**, and it is **not yet tested on a real pad**. Read the whole
-page before you start.
+page before you start, and keep the emergency guide [RECOVERY.md](RECOVERY.md) (in Portuguese:
+how to undo everything, including when the Mac won't boot) open on another device.
 
 ## The idea
 
@@ -96,6 +97,8 @@ Not verified, so it could still fail:
    The ring should light player 1, and the pad should appear in System Settings › Game Controllers.
 
 ## Undo
+
+Step by step, including a Mac that won't boot: [RECOVERY.md](RECOVERY.md).
 
 ```bash
 sudo rm -rf /Library/Extensions/X360DescriptorFix.kext

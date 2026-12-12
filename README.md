@@ -28,7 +28,8 @@ It tells you which case you have:
 - **FIRMWARE BUG.** The pad answers the 9-byte descriptor request with 8 bytes, so macOS never configures it,
   and no user-space program can drive it. Read [docs/HARDWARE-BUG.md](docs/HARDWARE-BUG.md). The
   software fix is a codeless kext that hands macOS the correct descriptor (`./bin/x360pad -make-kext ./build`,
-  [docs/KEXT-FIX.md](docs/KEXT-FIX.md)). It needs lowered boot security.
+  [docs/KEXT-FIX.md](docs/KEXT-FIX.md)). It needs lowered boot security. Emergency undo guide:
+  [docs/RECOVERY.md](docs/RECOVERY.md).
 - **Descriptors look sane** (third-party 360 pads Apple's driver doesn't claim). Use x360pad below.
 
 ## Symptoms this fixes

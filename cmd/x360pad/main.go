@@ -22,8 +22,21 @@ func main() {
 		dump       = flag.Bool("dump", false, "print decoded input only; send no keystrokes (no permissions needed)")
 		extraID    = flag.String("id", "", "extra VID:PID to try for third-party 360 pads, e.g. 0e6f:0213")
 		gamepad    = flag.Bool("gamepad", false, "present the pad as a virtual DualSense (real gamepad, rumble). Needs the binary from 'make gamepad' and AMFI relaxed: docs/GAMEPAD.md")
+		diag       = flag.Bool("diagnose", false, "explain why the controller is not working (ownership, firmware descriptor bug) and exit")
 	)
 	flag.Parse()
+
+	if *diag {
+		id := knownDevices[0]
+		if *extraID != "" {
+			var err error
+			if id, err = parseID(*extraID); err != nil {
+				fatal(err)
+			}
+		}
+		diagnose(id[0], id[1])
+		return
+	}
 
 	cfg, err := loadConfig(*configPath)
 	if err != nil {
@@ -90,6 +103,9 @@ func main() {
 				say("x360pad: controller found but another app holds it exclusively.\n" +
 					"  Usually Google Chrome (built-in Xbox 360 support for the web Gamepad API) or Steam.\n" +
 					"  Quit that app completely (Cmd+Q), then unplug and replug the controller. Retrying...")
+			case errors.Is(err, errNotReady):
+				say("x360pad: controller found, but macOS could not configure it (or another app holds it).\n" +
+					"  Run: ./bin/x360pad -diagnose   Retrying...")
 			case errors.Is(err, errGone):
 				say("x360pad: waiting for a wired Xbox 360 controller...")
 			default:

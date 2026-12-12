@@ -5,7 +5,13 @@ Test machine: MacBook Air M2, macOS Tahoe 26.2 (25C56), arm64, original wired Xb
 
 ## 1. Does a newer macOS add native wired Xbox 360 support?
 
-**No.** I found no evidence of it in any macOS release.
+> **Correction (same day, from the test machine itself):** macOS 26.2 **already ships** a driver for a
+> genuine `045e:028e` pad. `/System/Library/DriverExtensions/XboxGamepad.dext` contains the
+> `Xbox360Device` and `Xbox360Gamepad` personalities. Apple doesn't document it, and the web sources
+> below miss it. The test pad fails because of a clone firmware bug, not because a driver is missing.
+> See [HARDWARE-BUG.md](HARDWARE-BUG.md). Updating macOS changes nothing for that bug.
+
+What Apple's documentation and the web say (no mention of 360 support):
 
 - Apple's update notes for macOS Tahoe 26 ([support.apple.com/122868](https://support.apple.com/en-us/122868))
   cover 26.0.1 through 26.7.3. The only controller line is "Connected controller support" under
@@ -17,8 +23,9 @@ Test machine: MacBook Air M2, macOS Tahoe 26.2 (25C56), arm64, original wired Xb
 - **About "26.5.2":** that version is real (released 2026-06-29), but it adds nothing for 360 pads.
   The number probably comes from the README of [zeromiyi/x360w](https://github.com/zeromiyi/x360w),
   which says that *third-party driver* was "Tested: macOS 26.5.2". That doesn't mean Apple support.
-- On the test Mac, `ioreg` shows the device **unconfigured, with no Apple driver attached**. Its only
-  client was Google Chrome. That alone shows macOS 26.2 does nothing with it.
+- On the test Mac, `ioreg` shows Apple's `XboxUSBDevice` attaching and then stopping, with the device
+  left **unconfigured**. Logs show why: the pad answers the 9-byte configuration-descriptor request with
+  8 bytes. Chrome was holding the device earlier, but that turned out to be a side issue.
 - Forum reports of a 360 pad working "plug and play" (for example in the native Steam app) come from
   apps that ship their own user-space driver: Steam/SDL, and Chrome, as noted below.
 

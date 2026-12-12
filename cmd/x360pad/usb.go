@@ -31,6 +31,7 @@ var knownDevices = [][2]uint16{
 
 var errBusy = errors.New("controller is held exclusively by another app")
 var errGone = errors.New("controller disconnected")
+var errNotReady = errors.New("macOS has not configured the controller (kIOReturnNotReady)")
 
 type usbDevice struct {
 	ctx    *C.libusb_context
@@ -74,10 +75,13 @@ func openController(extra [][2]uint16) (*usbDevice, error) {
 			rc := C.libusb_open(dev, &handle)
 			if rc != 0 {
 				handle = nil
-				// On macOS, another process holding the device exclusively
-				// surfaces as ACCESS/BUSY/OTHER (kIOReturnExclusiveAccess & co).
-				if rc == C.LIBUSB_ERROR_ACCESS || rc == C.LIBUSB_ERROR_BUSY || rc == C.LIBUSB_ERROR_OTHER {
+				// Another process holding the device surfaces as ACCESS/BUSY.
+				if rc == C.LIBUSB_ERROR_ACCESS || rc == C.LIBUSB_ERROR_BUSY {
 					lastErr = errBusy
+				} else if rc == C.LIBUSB_ERROR_OTHER {
+					// libusb maps kIOReturnNotReady (device left unconfigured) and
+					// some exclusive-access cases to OTHER; -diagnose tells them apart.
+					lastErr = errNotReady
 				} else {
 					lastErr = fmt.Errorf("libusb_open: %s", usbError(rc))
 				}

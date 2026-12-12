@@ -15,6 +15,20 @@ and has two output modes:
 > entitlement `com.apple.developer.hid.virtual.device`. That is why gamepad mode needs the AMFI step.
 > Background and sources: [docs/RESEARCH.md](docs/RESEARCH.md).
 
+## First: run the diagnosis
+
+```bash
+make build && ./bin/x360pad -diagnose
+```
+
+It tells you which case you have:
+
+- **Apple's driver is running it.** Nothing else to do; macOS 26.2 already supports genuine `045e:028e` pads.
+- **Another app holds it** (Chrome, Steam). Quit that app and replug.
+- **FIRMWARE BUG.** The pad answers the 9-byte descriptor request with 8 bytes, so macOS never configures it,
+  and no software on the Mac can drive it. Read [docs/HARDWARE-BUG.md](docs/HARDWARE-BUG.md).
+- **Descriptors look sane** (third-party 360 pads Apple's driver doesn't claim). Use x360pad below.
+
 ## Symptoms this fixes
 
 - When you plug in the controller, its ring light flashes once and then turns off (or keeps blinking).

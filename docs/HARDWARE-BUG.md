@@ -73,6 +73,7 @@ macOS 26.2 drives a well-behaved `045e:028e` natively. On this pad, that same dr
 | `USBDeviceOpen` / `libusb_open` | `kIOReturnNotReady` |
 | `USBDeviceReEnumerate` | `kIOReturnNotOpen` (needs an open device) |
 | Holding Guide for 10 s, or plugging in while holding it | No change in IDs or descriptors |
+| Opening the device the instant it is published (`kIOFirstPublishNotification`, retrying every 1 ms for 3 s) | Within 12 ms Apple's `XboxUSBDevice` dext already holds it. Results alternate `kIOReturnExclusiveAccess` / `kIOReturnNotReady` and the device never opens. Chrome sometimes wins that race, but even then the pad stays at configuration 0 and the LED goes dark. |
 
 Kernel log of one replug: the 9-byte read returns 8 bytes, then `enumerated 0x045e/028e/0110`, then every
 cached lookup fails with `kIOReturnNotOpen` / `descriptor not found`. The device can't be read before

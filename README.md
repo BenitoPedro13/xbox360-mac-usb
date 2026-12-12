@@ -192,6 +192,7 @@ Delete the folder. To remove the permission, turn your terminal off again in Acc
 | [HARDWARE-BUG.md](docs/HARDWARE-BUG.md) | The clone firmware bug, kernel logs, every workaround tried |
 | [KEXT-FIX.md](docs/KEXT-FIX.md) | The codeless kext fix: evidence, install, adapting it to your pad |
 | [RECOVERY.md](docs/RECOVERY.md) · [pt-BR](docs/RECOVERY.pt-BR.md) | Emergency guide: undo the kext fix, even if the Mac won't boot |
+| [GUIA-SIMPLES.md](docs/GUIA-SIMPLES.md) | Passo a passo simples em português para testar a correção (e desfazer) |
 | [GAMEPAD.md](docs/GAMEPAD.md) | Virtual DualSense mode and the AMFI boot argument |
 | [RESEARCH.md](docs/RESEARCH.md) | macOS versions, existing projects, entitlements, the Chrome gotcha |
 

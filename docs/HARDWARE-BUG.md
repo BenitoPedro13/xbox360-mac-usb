@@ -63,3 +63,19 @@ macOS 26.2 drives a well-behaved `045e:028e` natively. On this pad, that same dr
      the fix is to request the full descriptor directly in TinyUSB's enumeration step and rebuild.
    - Rumble and the player LED pass through OGX-Mini to the pad.
 4. Keep the pad for a Windows PC or a console.
+
+## Software workarounds tried (all fail on stock macOS 26.2)
+
+| Attempt | Result |
+|---|---|
+| Raw standard SET_CONFIGURATION(1) via `DeviceRequest` | `kIOReturnNotFound`: the kernel checks it against the configuration descriptor it never cached |
+| SET_CONFIGURATION sent with non-standard request types (interface, endpoint, class, vendor recipients) | The pad stalls each one (`kIOUSBPipeStalled`). Its firmware validates the request type correctly. |
+| `USBDeviceOpen` / `libusb_open` | `kIOReturnNotReady` |
+| `USBDeviceReEnumerate` | `kIOReturnNotOpen` (needs an open device) |
+| Holding Guide for 10 s, or plugging in while holding it | No change in IDs or descriptors |
+
+Kernel log of one replug: the 9-byte read returns 8 bytes, then `enumerated 0x045e/028e/0110`, then every
+cached lookup fails with `kIOReturnNotOpen` / `descriptor not found`. The device can't be read before
+the kernel configures it, so a user-space program has nothing to work with. The only remaining
+software lever is kernel code (a custom kext), which on Apple Silicon needs Permissive Security
+(SIP off) and Apple's closed-source USB stack internals.

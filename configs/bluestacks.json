@@ -1,0 +1,30 @@
+{
+  "stick_threshold": 13000,
+  "trigger_threshold": 60,
+  "keys": {
+    "lstick_up": "w",
+    "lstick_left": "a",
+    "lstick_down": "s",
+    "lstick_right": "d",
+    "rstick_up": "up",
+    "rstick_left": "left",
+    "rstick_down": "down",
+    "rstick_right": "right",
+    "dpad_up": "1",
+    "dpad_down": "2",
+    "dpad_left": "3",
+    "dpad_right": "4",
+    "a": "space",
+    "b": "f",
+    "x": "r",
+    "y": "g",
+    "lb": "q",
+    "rb": "e",
+    "lt": "c",
+    "rt": "v",
+    "ls": "b",
+    "rs": "n",
+    "start": "return",
+    "back": "escape"
+  }
+}

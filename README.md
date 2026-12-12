@@ -78,8 +78,9 @@ macOS gives the permission to the **app that launches x360pad**, not to the bina
 ## BlueStacks Air setup
 
 BlueStacks Air's native gamepad support only recognizes controllers that macOS itself supports
-(PS4/PS5, Xbox One/Series). A wired 360 pad isn't one of them, so this setup uses the keyboard
-controls instead:
+(PS4/PS5, Xbox One/Series). In **gamepad mode** the 360 pad shows up as a PS5 controller, so
+BlueStacks recognizes it directly and there is nothing to set up. In **keystroke mode**, use the keyboard
+controls:
 
 1. Start x360pad (`./bin/x360pad -config configs/bluestacks.json`) and keep that terminal open.
 2. Open the game in BlueStacks Air, then open the **Game controls / Controls editor** (keyboard icon

@@ -46,7 +46,8 @@ This is static analysis of the booted kernelcache, extracted read-only from the 
 | The cache lookup matches type, then index and language ID, and returns the stored bytes and length. It does not compare against the requested length. | `AppleUSBCommon` `0xfffffe000a7ba30c` |
 | `AppleUSBHostMergeProperties::probe` applies `IOProviderParentMergeProperties` to the parent and `IOProviderMergeProperties` to the provider, then returns NULL. | `0xfffffe000ba14328` |
 | User space can't set the key. `IOUSBHostDevice::setProperties` accepts only `kUSBDebugOptions`, `UsbForcePower`, `UsbLinkSpeed`, `kUSBHostDeviceForceSuspend`, `kUSBPreferredConfiguration`, `UsbPowerSinkCapability`, and `InterfaceProperties`/`Authenticated`, the last two behind an entitlement. | around `0xfffffe000b8c7540` |
-| `kmutil print-diagnostics` on the generated kext: `Dependencies: OK`. It refused the kext only for ownership (fixed by installing as root) and the missing code signature, which is why the SIP change below is needed. | run on this Mac |
+| `kmutil print-diagnostics` on the generated kext: `Dependencies: OK`. It refused the kext only for ownership (fixed by installing as root) and the code signature. It still reports `Bad code signature` after an ad-hoc signature: the diagnostic doesn't take the SIP state into account, so ignore that line. | run on this Mac |
+| With SIP's kext protection off, an **unsigned** kext is dropped silently: `kmutil load` prints nothing and exits 0, but logs `MacOS error: -67062` (unsigned) and never asks `kernelmanagerd`. After `codesign --force -s -` (ad-hoc), the same command reaches `syspolicyd`, which logs `Kernel Extension ALLOWED`, and the kernel logs `AuxKC bundle io.github.x360pad.descriptorfix marked as loadable`. | first install, 2026-12-12 |
 
 Not verified, so it could still fail:
 
@@ -56,8 +57,9 @@ Not verified, so it could still fail:
   `kIOReturnNotFound` on a raw SET_CONFIGURATION, which suggests the kernel consults the descriptor.
 - That this pad accepts SET_CONFIGURATION and Apple's 360 initialisation. Linux `xpad` works with
   pads like it, so it most likely does.
-- That macOS 26 accepts an unsigned codeless kext into the auxiliary kernel collection once SIP's
-  kext protection is off. This is standard practice for codeless kexts, but it wasn't run here.
+- That the auxiliary kernel collection is actually built at the next boot with the kext in it.
+  macOS 26 accepted the ad-hoc-signed codeless kext (see the table above), but the first install is
+  still waiting for that reboot.
 
 ## Costs and risks
 
@@ -104,7 +106,7 @@ configuration descriptor, because that's the only case seen so far.
 
 | Pad | IDs (VID:PID rev) | Symptom | Kext fix result |
 |---|---|---|---|
-| Kapbom KAP-360 (wired, sold in Brazil) | `045e:028e` `0110` | 9-byte config read returns 8 bytes | ⏳ pending first install |
+| Kapbom KAP-360 (wired, sold in Brazil) | `045e:028e` `0110` | 9-byte config read returns 8 bytes | ⏳ installed and allowed, waiting for the reboot that builds the AuxKC |
 
 ## Install (Apple Silicon)
 
@@ -116,16 +118,33 @@ configuration descriptor, because that's the only case seen so far.
    ```bash
    csrutil enable --without kext
    ```
-   If it refuses, `csrutil disable` also works, but it turns all of SIP off. Then restart.
+   It asks *"Allow booting unsigned operating systems and any kernel extensions"*: answering `y`
+   moves the disk to **Permissive Security**, which is expected. It should end with
+   *"System Integrity Protection is on. Restart the machine…"*. If it refuses, `csrutil disable`
+   also works, but it turns all of SIP off. Then restart, and check with `csrutil status`: the list
+   must show `Kext Signing: disabled`.
 4. Back in macOS, with the pad plugged in:
    ```bash
    make build && ./bin/x360pad -make-kext ./build
    sudo cp -R build/X360DescriptorFix.kext /Library/Extensions/
    sudo chown -R root:wheel /Library/Extensions/X360DescriptorFix.kext
+   sudo codesign --force -s - /Library/Extensions/X360DescriptorFix.kext
    sudo kmutil load -p /Library/Extensions/X360DescriptorFix.kext
    ```
-5. In System Settings › Privacy & Security, click **Allow** for the extension. Restart when asked:
-   the auxiliary kernel collection is rebuilt at boot.
+   **Don't skip the `codesign` line.** An unsigned kext is dropped silently: `kmutil load` prints
+   nothing and exits 0, but nothing happens. The ad-hoc signature (`-s -`) is enough once SIP's kext
+   protection is off.
+
+   `kmutil load` prints nothing even when it works. To confirm, check the log:
+   ```bash
+   /usr/bin/log show --last 5m --style compact --predicate 'process == "kernel" OR process == "syspolicyd"' | grep -i descriptorfix
+   ```
+   You want `Kernel Extension ALLOWED` and `AuxKC bundle io.github.x360pad.descriptorfix marked as
+   loadable`. `kmutil showloaded` won't list it yet, and `/Library/KernelCollections` stays empty
+   until the reboot.
+5. **Restart.** Under Permissive Security, System Settings › Privacy & Security shows **no Allow
+   button**: the kext is approved automatically. The auxiliary kernel collection is built at boot,
+   and the Mac may ask for a second restart.
 6. Replug the pad and check:
    ```bash
    ./bin/x360pad -diagnose        # should report Apple's native driver running the pad

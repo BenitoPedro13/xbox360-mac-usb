@@ -31,7 +31,9 @@ Tempo total: uns 15 minutos, com 3 reinícios.
    ```
    csrutil enable --without kext
    ```
-   - Se ele pedir confirmação, digite `y` e Enter, e depois a sua senha.
+   - Ele avisa que é uma "unsupported configuration" e pergunta se pode permitir extensões. Digite
+     `y` e Enter, e depois a sua senha. Deve terminar com "System Integrity Protection is on" e
+     "Restart the machine". Está certo assim.
    - Se der erro dizendo que não pode, digite `csrutil disable` e Enter.
 10. No menu da maçã (), clique em **Reiniciar**.
 
@@ -56,11 +58,17 @@ Tempo total: uns 15 minutos, com 3 reinícios.
    sudo chown -R root:wheel /Library/Extensions/X360DescriptorFix.kext
    ```
    ```
+   sudo codesign --force -s - /Library/Extensions/X360DescriptorFix.kext
+   ```
+   ```
    sudo kmutil load -p /Library/Extensions/X360DescriptorFix.kext
    ```
-3. Abra **Ajustes do Sistema** → **Privacidade e Segurança**. Role para baixo até a mensagem sobre a
-   extensão bloqueada e clique em **Permitir**. Digite a senha.
-4. Ele vai pedir para **reiniciar**. Reinicie.
+   **Não pule o `codesign`.** Sem ele, o Mac ignora a correção em silêncio. Os dois últimos
+   comandos não mostram nada na tela, e isso é normal.
+3. **Não procure botão de "Permitir"** em Privacidade e Segurança: com a segurança no nível em que
+   está, o Mac aprova a correção sozinho e o botão não aparece.
+4. **Reinicie.** É na hora de ligar que o Mac monta a correção. Ele pode demorar um pouco mais e
+   pedir para reiniciar de novo. Se pedir, reinicie.
 
 ---
 

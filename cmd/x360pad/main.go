@@ -21,6 +21,7 @@ func main() {
 		configPath = flag.String("config", "", "JSON mapping file (default: built-in BlueStacks-friendly map)")
 		dump       = flag.Bool("dump", false, "print decoded input only; send no keystrokes (no permissions needed)")
 		extraID    = flag.String("id", "", "extra VID:PID to try for third-party 360 pads, e.g. 0e6f:0213")
+		gamepad    = flag.Bool("gamepad", false, "present the pad as a virtual DualSense (real gamepad, rumble). Needs the binary from 'make gamepad' and AMFI relaxed: docs/GAMEPAD.md")
 	)
 	flag.Parse()
 
@@ -42,7 +43,17 @@ func main() {
 		extra = append(extra, id)
 	}
 
-	if !*dump && !accessibilityTrusted(true) {
+	var vpad *virtualPad
+	if *gamepad && !*dump {
+		vpad, err = newVirtualPad()
+		if err != nil {
+			fatal(err)
+		}
+		defer vpad.destroy()
+		fmt.Println("x360pad: virtual DualSense created (System Settings > Game Controllers).")
+	}
+
+	if !*dump && vpad == nil && !accessibilityTrusted(true) {
 		fmt.Fprintln(os.Stderr, "x360pad: Accessibility permission is missing, so keystrokes would be dropped.")
 		fmt.Fprintln(os.Stderr, "  Open System Settings > Privacy & Security > Accessibility, enable the app")
 		fmt.Fprintln(os.Stderr, "  you launched x360pad from (Terminal, iTerm, ...), then run x360pad again.")
@@ -92,9 +103,19 @@ func main() {
 			}
 		}
 
-		say(fmt.Sprintf("x360pad: connected %s, player-1 LED on. %s", dev.name, modeLine(*dump)))
-		err = runDevice(dev, cfg, keymap, held, *dump, stop)
+		dev.rumble(0x60, 0x60) // short hello buzz
+		time.Sleep(250 * time.Millisecond)
+		dev.rumble(0, 0)
+		if vpad != nil {
+			vpad.attach(dev)
+		}
+		say(fmt.Sprintf("x360pad: connected %s, player-1 LED on. %s", dev.name, modeLine(*dump, vpad != nil)))
+		err = runDevice(dev, cfg, keymap, held, *dump, vpad, stop)
 		releaseAll()
+		if vpad != nil {
+			vpad.detach()
+			vpad.neutral()
+		}
 		dev.close()
 		if err == nil { // stopped by signal
 			fmt.Println("\nx360pad: stopped.")
@@ -105,7 +126,7 @@ func main() {
 }
 
 // runDevice reads reports until disconnect (returns error) or signal (nil).
-func runDevice(dev *usbDevice, cfg Config, keymap map[string]uint16, held map[string]bool, dump bool, stop <-chan os.Signal) error {
+func runDevice(dev *usbDevice, cfg Config, keymap map[string]uint16, held map[string]bool, dump bool, vpad *virtualPad, stop <-chan os.Signal) error {
 	buf := make([]byte, 32)
 	for {
 		select {
@@ -128,6 +149,10 @@ func runDevice(dev *usbDevice, cfg Config, keymap map[string]uint16, held map[st
 			fmt.Printf("\rLT %3d RT %3d  L(%6d,%6d) R(%6d,%6d)  %-60s", raw.LT, raw.RT, raw.LX, raw.LY, raw.RX, raw.RY, pressedList(pressed))
 			continue
 		}
+		if vpad != nil {
+			vpad.submit(pressed, raw)
+			continue
+		}
 		for input, code := range keymap {
 			now := pressed[input]
 			if now != held[input] {
@@ -142,9 +167,12 @@ func runDevice(dev *usbDevice, cfg Config, keymap map[string]uint16, held map[st
 	}
 }
 
-func modeLine(dump bool) string {
+func modeLine(dump, gamepad bool) string {
 	if dump {
 		return "Dump mode (no keystrokes). Ctrl+C to quit."
+	}
+	if gamepad {
+		return "Driving the virtual DualSense. Ctrl+C to quit."
 	}
 	return "Sending keystrokes. Ctrl+C to quit."
 }

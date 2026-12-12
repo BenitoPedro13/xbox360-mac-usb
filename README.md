@@ -1,16 +1,19 @@
 # x360pad: wired Xbox 360 controller on Apple Silicon macOS
 
 A small user-space driver that makes a **wired Xbox 360 controller** (`045e:028e`) usable on
-Apple Silicon Macs running macOS Tahoe 26.x, without a kext, DriverKit, or SIP changes.
+Apple Silicon Macs running macOS Tahoe 26.x, without a kext or DriverKit.
 
-It reads the controller over USB with libusb and turns each button and stick direction into a
-**keystroke**. Apps with a keymapping editor (BlueStacks Air, many emulators) then bind those keys
-to on-screen controls.
+It reads the controller over USB with libusb, lights the player-1 LED, gives a short buzz on connect,
+and has two output modes:
 
-> **Why keystrokes and not a "real" virtual gamepad?** Read [docs/RESEARCH.md](docs/RESEARCH.md). In short:
+| Mode | What apps see | System change needed |
+|---|---|---|
+| **Gamepad** (`-gamepad`) | A real controller (virtual DualSense): System Settings, BlueStacks Air gamepad, Steam, emulators, browsers. **Rumble works.** | AMFI boot argument, one time, reversible. See [docs/GAMEPAD.md](docs/GAMEPAD.md). |
+| **Keystrokes** (default) | Key presses that keymapping editors (BlueStacks Air, emulators) bind | None. Only the Accessibility permission. |
+
 > macOS has no driver for the 360 protocol, and creating a virtual gamepad needs Apple's restricted
-> entitlement `com.apple.developer.hid.virtual.device`. Without that entitlement, the only route is to
-> weaken AMFI with a boot argument. Keystrokes need only the Accessibility permission.
+> entitlement `com.apple.developer.hid.virtual.device`. That is why gamepad mode needs the AMFI step.
+> Background and sources: [docs/RESEARCH.md](docs/RESEARCH.md).
 
 ## Symptoms this fixes
 
@@ -34,6 +37,9 @@ make build test
 
 # 4. Send keystrokes, for example for BlueStacks Air
 ./bin/x360pad -config configs/bluestacks.json
+
+# 5. Or real gamepad mode (after the one-time AMFI step in docs/GAMEPAD.md)
+make gamepad && ./bin/x360pad-gamepad -gamepad
 ```
 
 ### If it says "another app holds it exclusively"

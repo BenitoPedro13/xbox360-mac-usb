@@ -6,11 +6,16 @@ export CGO_LDFLAGS := -L$(LIBUSB_PREFIX)/lib
 
 BIN := bin/x360pad
 
-.PHONY: build test dump run clean
+.PHONY: build gamepad test dump run clean
 
 build:
 	@test -n "$(LIBUSB_PREFIX)" || (echo "libusb not found: run 'brew install libusb'" && exit 1)
 	go build -o $(BIN) ./cmd/x360pad
+
+gamepad: build
+	cp $(BIN) bin/x360pad-gamepad
+	codesign -s - -f --entitlements entitlements.plist bin/x360pad-gamepad
+	@echo "built bin/x360pad-gamepad (ad-hoc + com.apple.developer.hid.virtual.device)"
 
 test:
 	go test ./...

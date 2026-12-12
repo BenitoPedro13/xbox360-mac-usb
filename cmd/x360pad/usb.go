@@ -157,3 +157,10 @@ func (d *usbDevice) close() {
 		d.ctx = nil
 	}
 }
+
+// rumble drives the two motors directly (0..255 each).
+func (d *usbDevice) rumble(strong, weak byte) {
+	buf := []byte{0x00, 0x08, 0x00, strong, weak, 0x00, 0x00, 0x00}
+	var sent C.int
+	C.libusb_interrupt_transfer(d.handle, epOut, (*C.uchar)(unsafe.Pointer(&buf[0])), C.int(len(buf)), &sent, 500)
+}
